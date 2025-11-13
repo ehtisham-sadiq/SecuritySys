@@ -79,8 +79,8 @@ class ShiftAssignmentAlgorithm:
                 continue
             
             # Get client and site details
-            client = self.db.query(shift.client).first()
-            site = self.db.query(shift.site).first()
+            client = shift.client
+            site = shift.site
             
             if not client or not site:
                 continue
@@ -94,8 +94,8 @@ class ShiftAssignmentAlgorithm:
                 ).filter(
                     shift_employee.c.employee_id == employee.id,
                     Shift.date == shift.date,
-                    Shift.start_time <= shift.end_time,
-                    Shift.end_time >= shift.start_time
+                    Shift.start_time < shift.end_time,
+                    Shift.end_time > shift.start_time
                 ).first() is not None
                 
                 if has_conflict:
