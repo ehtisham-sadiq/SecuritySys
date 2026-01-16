@@ -39,10 +39,6 @@ export const authApi = {
     const response = await axios.post("/api/auth/login", { email, password })
     return response.data
   },
-  getCurrentUser: async () => {
-    const response = await api.get("/users/me")
-    return response.data
-  },
 }
 
 // Employee API
