@@ -2,6 +2,8 @@
 
 import type React from "react"
 import { createContext, useContext, useState, useEffect } from "react"
+import { authApi } from "../api/api"
+import { userApi } from "../api/users"
 
 interface User {
   id: number
@@ -22,7 +24,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
-  loading: false,
+  loading: true, // Start with loading true
   error: null,
   login: async () => {},
   logout: () => {},
@@ -33,56 +35,38 @@ export const useAuth = () => useContext(AuthContext)
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true) // Start with loading true
   const [error, setError] = useState<string | null>(null)
 
-  // Check for existing session on mount
   useEffect(() => {
-    const storedUser = localStorage.getItem("user")
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser))
-      } catch (e) {
-        console.error("Failed to parse stored user:", e)
-        localStorage.removeItem("user")
+    const fetchUser = async () => {
+      const token = localStorage.getItem("token")
+      if (token) {
+        try {
+          const userData = await userApi.getCurrentUser()
+          setUser(userData)
+        } catch (err) {
+          console.error("Failed to fetch user:", err)
+          logout() // Token is likely invalid or expired
+        }
       }
+      setLoading(false)
     }
+    fetchUser()
   }, [])
 
-  // Client-side only login function - no API calls
   const login = async (email: string, password: string) => {
     try {
       setLoading(true)
       setError(null)
-
-      // Simulate network delay
-      await new Promise((resolve) => setTimeout(resolve, 500))
-
-      // Hardcoded credentials check
-      if (email === "admin@securitysystem.com" && password === "admin123") {
-        const userData = {
-          id: 1,
-          email: "admin@securitysystem.com",
-          firstName: "Admin",
-          lastName: "User",
-          role: "admin",
-        }
-
-        // Store user in localStorage
-        localStorage.setItem("user", JSON.stringify(userData))
-        localStorage.setItem("token", "demo-token-12345")
-        // Set token as a cookie for middleware
-        document.cookie = `token=demo-token-12345; path=/;`;
-
-        setUser(userData)
-        return
-      }
-
-      // If credentials don't match
-      throw new Error("Invalid email or password")
+      const data = await authApi.login(email, password)
+      localStorage.setItem("token", data.access_token)
+      document.cookie = `token=${data.access_token}; path=/;`
+      const userData = await userApi.getCurrentUser()
+      setUser(userData)
     } catch (err: any) {
       console.error("Login error:", err)
-      setError(err.message || "Login failed. Please try again.")
+      setError(err.response?.data?.detail || err.message || "Login failed.")
       throw err
     } finally {
       setLoading(false)
@@ -90,8 +74,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }
 
   const logout = () => {
-    localStorage.removeItem("user")
     localStorage.removeItem("token")
+    document.cookie = "token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT" // Expire cookie
     setUser(null)
   }
 
